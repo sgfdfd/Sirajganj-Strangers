@@ -38,6 +38,7 @@ body.dark {
 
 button, input { font: inherit; }
 button { cursor: pointer; }
+html { -webkit-text-size-adjust: 100%; }
 
 .ambient {
   position: fixed;
@@ -139,6 +140,15 @@ button { cursor: pointer; }
   color: var(--muted);
   font-size: 12px;
 }
+.netlify-credit {
+  position: absolute;
+  left: 22px;
+  bottom: 68px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: .2px;
+  opacity: .75;
+}
 .online-pill { display: flex; align-items: center; gap: 5px; }
 .online-pill span { width: 7px; height: 7px; border-radius: 50%; background: #45c98a; margin-right: 2px; }
 .online-pill b { color: var(--ink); }
@@ -147,6 +157,7 @@ button { cursor: pointer; }
 
 .chat-panel { min-width: 0; display: grid; grid-template-rows: 84px 1fr 28px 82px; background: var(--panel); }
 .chat-header { display: flex; align-items: center; padding: 0 28px; border-bottom: 1px solid var(--line); }
+.mobile-online { display: none; }
 .stranger-avatar { position: relative; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 15px; color: #7182df; background: #edf1ff; font-weight: 800; }
 .dark .stranger-avatar { background: #2a345e; }
 .stranger-avatar i { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border: 3px solid var(--panel); border-radius: 50%; background: #adb5ca; }
@@ -173,9 +184,10 @@ button { cursor: pointer; }
 .welcome-state h1 { margin: 4px 0 4px; font-size: 22px; }
 .welcome-state p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
 
-.message-row { display: flex; margin: 8px 0; animation: messageIn .24s ease-out; }
+.message-row { display: flex; margin: 8px 0; animation: messageIn .26s cubic-bezier(.2,.75,.25,1) both; }
 .message-row.me { justify-content: flex-end; }
-.bubble { max-width: min(68%, 560px); padding: 10px 14px; border-radius: 15px 15px 15px 4px; background: var(--bubble); color: var(--ink); font-size: 14px; line-height: 1.55; word-break: break-word; }
+.bubble { max-width: min(68%, 560px); padding: 10px 14px; border-radius: 15px 15px 15px 4px; background: var(--bubble); color: var(--ink); font-size: 14px; line-height: 1.55; word-break: break-word; box-shadow: 0 4px 14px rgba(84,100,153,.055); transition: transform .16s, box-shadow .16s; }
+.bubble:active { transform: scale(.985); }
 .me .bubble { border-radius: 15px 15px 4px 15px; color: white; background: linear-gradient(135deg, #6684f8, #765cf0); }
 .system-message { width: 100%; margin: 12px 0; text-align: center; color: var(--muted); font-size: 12px; }
 
@@ -186,12 +198,13 @@ button { cursor: pointer; }
 .typing-dots i:nth-child(3) { animation-delay: .3s; }
 
 .composer { position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--line); }
-.composer input { flex: 1; height: 54px; border: 1px solid var(--line); outline: none; border-radius: 16px; padding: 0 16px; color: var(--ink); background: var(--surface); font-size: 14px; transition: border .2s, box-shadow .2s; }
+.composer input { flex: 1; height: 54px; border: 1px solid var(--line); outline: none; border-radius: 16px; padding: 0 16px; color: var(--ink); background: var(--surface); font-size: 16px; transition: border .2s, box-shadow .2s, background .2s; }
 .composer input:focus { border-color: rgba(103,119,235,.35); box-shadow: 0 0 0 4px rgba(103,119,235,.07); }
 .composer input:disabled { cursor: not-allowed; opacity: .72; }
 .emoji-button, .send-button { flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 13px; background: transparent; color: #929bb1; }
 .emoji-button svg { width: 23px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.send-button { width: 48px; height: 48px; color: white; background: linear-gradient(135deg, #6688f8, #7658ee); box-shadow: 0 8px 18px rgba(109,91,235,.22); }
+.send-button { width: 48px; height: 48px; color: white; background: linear-gradient(135deg, #6688f8, #7658ee); box-shadow: 0 8px 18px rgba(109,91,235,.22); transition: transform .16s, box-shadow .16s, opacity .16s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.send-button:not(:disabled):active { transform: scale(.92); box-shadow: 0 4px 10px rgba(109,91,235,.18); }
 .send-button svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .send-button:disabled { filter: grayscale(.4); opacity: .45; box-shadow: none; cursor: not-allowed; }
 .emoji-menu { position: absolute; z-index: 4; left: 18px; bottom: 74px; display: none; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 12px 30px rgba(53,65,110,.15); }
@@ -211,6 +224,13 @@ button { cursor: pointer; }
   .app-shell { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; grid-template-columns: 1fr; }
   .side-panel { position: absolute; z-index: 10; left: 12px; right: 12px; bottom: 82px; display: block; width: auto; padding: 0; border: 0; background: transparent; pointer-events: none; }
   .brand, .status-card, .side-footer { display: none; }
+  .netlify-credit { display: block; position: fixed; left: 50%; bottom: 4px; z-index: 12; transform: translateX(-50%); pointer-events: none; }
+  .mobile-online { display: flex; align-items: center; gap: 5px; margin-left: auto; margin-right: 8px; padding: 6px 8px; border-radius: 999px; color: var(--muted); background: var(--surface); font-size: 11px; }
+  .mobile-online span { width: 6px; height: 6px; border-radius: 50%; background: #45c98a; }
+  .mobile-online b { color: var(--ink); }
+  .chat-person { min-width: 0; }
+  .chat-person strong { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .leave-button { margin-left: 0; }
   .new-chat-button { position: absolute; right: 0; bottom: 0; width: 52px; height: 52px; padding: 0; border-radius: 16px; pointer-events: auto; }
   #findButtonText { display: none; }
   .chat-panel { grid-template-rows: 72px 1fr 28px 78px; }

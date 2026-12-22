@@ -21,7 +21,9 @@
     themeButton: document.getElementById("themeButton"),
     toast: document.getElementById("toast"),
     statusTitle: document.getElementById("statusTitle"),
-    onlineCount: document.getElementById("onlineCount")
+    onlineCount: document.getElementById("onlineCount"),
+    mobileOnlineCount: document.getElementById("mobileOnlineCount"),
+    chatForm: document.getElementById("chatForm")
   };
 
   let connected = false;
@@ -34,7 +36,10 @@
   let typingTimer = null;
   let heartbeatTimer = null;
   let demoChannel = null;
+  let presenceChannel = null;
+  let demoPresence = new Map();
   let onlineCounter = 1;
+  let presenceTimer = null;
 
   sessionStorage.setItem("sirajganj-session", searchToken);
 
@@ -47,6 +52,49 @@
 
   function setStatus(title) {
     els.statusTitle.textContent = title;
+  }
+
+  function setOnlineCount(count) {
+    const safeCount = Math.max(1, Number(count) || 1);
+    els.onlineCount.textContent = safeCount.toLocaleString();
+    els.mobileOnlineCount.textContent = safeCount.toLocaleString();
+  }
+
+  function startSupabasePresence() {
+    if (!supabase) supabase = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY);
+    if (presenceChannel) return;
+
+    presenceChannel = supabase.channel("sirajganj-online", {
+      config: { presence: { key: searchToken } }
+    });
+
+    presenceChannel
+      .on("presence", { event: "sync" }, () => {
+        setOnlineCount(Object.keys(presenceChannel.presenceState()).length);
+      })
+      .on("presence", { event: "join" }, () => {
+        setOnlineCount(Object.keys(presenceChannel.presenceState()).length);
+      })
+      .on("presence", { event: "leave" }, () => {
+        setOnlineCount(Object.keys(presenceChannel.presenceState()).length);
+      })
+      .subscribe(async status => {
+        if (status === "SUBSCRIBED") {
+          await presenceChannel.track({ token: searchToken, active_at: Date.now() });
+        }
+      });
+  }
+
+  function startDemoPresence() {
+    if (!demoChannel) demoChannel = new BroadcastChannel("sirajganj-strangers");
+    const broadcastPresence = () => {
+      demoChannel.postMessage({ type: "presence", token: searchToken, matching: searching });
+      demoPresence.set(searchToken, Date.now());
+      setOnlineCount(demoPresence.size);
+    };
+    broadcastPresence();
+    clearInterval(presenceTimer);
+    presenceTimer = setInterval(broadcastPresence, 3000);
   }
 
   function setConnected(value) {
@@ -125,6 +173,13 @@
     demoChannel.onmessage = event => {
       const data = event.data;
       if (!data || data.token === searchToken) return;
+      if (data.type === "presence") {
+        demoPresence.set(data.token, Date.now());
+        demoPresence.forEach((time, token) => {
+          if (Date.now() - time > 8000) demoPresence.delete(token);
+        });
+        setOnlineCount(demoPresence.size + 1);
+      }
       if (data.type === "presence" && !connected && !data.matching) {
         demoChannel.postMessage({ type: "match-request", token: searchToken, peer: data.token });
       }
@@ -279,21 +334,32 @@
     }
   }
 
-  function sendMessage() {
+  async function sendMessage() {
     if (!connected) return;
     const text = els.messageInput.value;
     if (!text.trim()) return;
     addMessage(text, true);
     els.messageInput.value = "";
+    els.sendButton.disabled = true;
 
     if (useSupabase && realtimeChannel) {
-      realtimeChannel.send({ type: "broadcast", event: "message", payload: { text: text.trim() } });
+      const result = await realtimeChannel.send({
+        type: "broadcast",
+        event: "message",
+        payload: { text: text.trim() }
+      });
+      if (result === "timed out" || result === "rate limited") {
+        toast("Message could not be sent");
+      }
     } else if (demoChannel) {
       demoChannel.postMessage({ type: "message", token: searchToken, room: roomId, text: text.trim() });
     }
 
     if (typingTimer) clearTimeout(typingTimer);
     sendTyping(false);
+    requestAnimationFrame(() => {
+      els.sendButton.disabled = !connected;
+    });
   }
 
   function sendTyping(typing) {
@@ -313,7 +379,10 @@
 
   els.findButton.addEventListener("click", findStranger);
   els.leaveButton.addEventListener("click", leaveChat);
-  els.sendButton.addEventListener("click", sendMessage);
+  els.chatForm.addEventListener("submit", event => {
+    event.preventDefault();
+    sendMessage();
+  });
   els.messageInput.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -341,9 +410,16 @@
     if (connected) leaveChat();
   });
   window.addEventListener("beforeunload", () => {
-    if (useSupabase) supabase?.rpc("leave_stranger_queue", { p_token: searchToken });
+    if (useSupabase) {
+      presenceChannel?.untrack();
+      supabase?.rpc("leave_stranger_queue", { p_token: searchToken });
+    }
   });
 
   if (localStorage.getItem("sirajganj-theme") === "dark") document.body.classList.add("dark");
-  els.onlineCount.textContent = useSupabase ? "—" : "1";
+  if (useSupabase) {
+    startSupabasePresence();
+  } else {
+    startDemoPresence();
+  }
 })();

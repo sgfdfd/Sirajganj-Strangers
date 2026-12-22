@@ -372,9 +372,22 @@
   }
 
   function showTyping(typing) {
-    els.typingRow.innerHTML = typing
-      ? 'Stranger is typing <span class="typing-dots"><i></i><i></i><i></i></span>'
-      : "";
+    els.typingRow.replaceChildren();
+    els.typingRow.classList.toggle("visible", Boolean(typing));
+    if (!typing) return;
+
+    const label = document.createElement("span");
+    label.className = "typing-label";
+    label.textContent = "Typing";
+
+    const dots = document.createElement("span");
+    dots.className = "typing-dots";
+    dots.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 3; index += 1) {
+      dots.appendChild(document.createElement("i"));
+    }
+
+    els.typingRow.append(label, dots);
   }
 
   els.findButton.addEventListener("click", findStranger);

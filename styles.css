@@ -191,9 +191,11 @@ html { -webkit-text-size-adjust: 100%; }
 .me .bubble { border-radius: 15px 15px 4px 15px; color: white; background: linear-gradient(135deg, #6684f8, #765cf0); }
 .system-message { width: 100%; margin: 12px 0; text-align: center; color: var(--muted); font-size: 12px; }
 
-.typing-row { display: flex; align-items: center; padding: 0 30px; color: var(--muted); font-size: 12px; }
-.typing-dots { display: inline-flex; gap: 3px; margin-left: 6px; }
-.typing-dots i { width: 4px; height: 4px; border-radius: 50%; background: #9aa5c4; animation: typing 1s infinite alternate; }
+.typing-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 30px; color: var(--muted); font-size: 12px; opacity: 0; transform: translateY(4px); transition: opacity .18s ease, transform .18s ease; pointer-events: none; }
+.typing-row.visible { opacity: 1; transform: translateY(0); }
+.typing-label { letter-spacing: .15px; }
+.typing-dots { display: inline-flex; align-items: center; gap: 3px; height: 12px; margin-left: 1px; }
+.typing-dots i { width: 4px; height: 4px; border-radius: 50%; background: #8d9cf0; animation: typing 550ms ease-in-out infinite alternate; }
 .typing-dots i:nth-child(2) { animation-delay: .15s; }
 .typing-dots i:nth-child(3) { animation-delay: .3s; }
 
@@ -217,7 +219,11 @@ html { -webkit-text-size-adjust: 100%; }
 
 @keyframes pulse { 50% { transform: scale(1.08); opacity: .45; } }
 @keyframes messageIn { from { opacity: 0; transform: translateY(7px); } }
-@keyframes typing { to { transform: translateY(-3px); opacity: .55; } }
+@keyframes typing { from { transform: translateY(1px); opacity: .5; } to { transform: translateY(-3px); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
 
 @media (max-width: 760px) {
   body { overflow: hidden; }

@@ -35,6 +35,7 @@
   let realtimeChannel = null;
   let typingTimer = null;
   let heartbeatTimer = null;
+  let roomConnectTimer = null;
   let demoChannel = null;
   let presenceChannel = null;
   let demoPresence = new Map();
@@ -147,6 +148,7 @@
   }
 
   async function findStranger() {
+    if (searching) return;
     if (connected) {
       await leaveChat();
     }
@@ -231,12 +233,14 @@
 
   async function matchWithSupabase() {
     if (!supabase) supabase = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY);
+    startHeartbeat();
 
     try {
       const { data, error } = await supabase.rpc("join_stranger_queue", { p_token: searchToken });
       if (error) throw error;
       if (!data) {
         searching = false;
+        clearInterval(heartbeatTimer);
         setStatus("Demo fallback");
         els.findButtonText.textContent = "New stranger";
         els.findButton.classList.remove("searching");
@@ -254,6 +258,7 @@
       }
     } catch (error) {
       console.error(error);
+      clearInterval(heartbeatTimer);
       toast("Connection unavailable");
       searching = false;
       els.findButton.classList.remove("searching");
@@ -283,33 +288,87 @@
 
   function subscribeToRoom() {
     if (realtimeChannel) supabase.removeChannel(realtimeChannel);
-    realtimeChannel = supabase.channel(`stranger:${roomId}`, {
-      config: { broadcast: { self: false } }
+    const channel = supabase.channel(`stranger:${roomId}`, {
+      config: {
+        broadcast: { self: false },
+        presence: { key: searchToken }
+      }
     });
+    realtimeChannel = channel;
 
-    realtimeChannel
+    const confirmPeerPresence = () => {
+      if (realtimeChannel !== channel || connected) return;
+      if (Object.keys(channel.presenceState()).length < 2) return;
+      clearTimeout(roomConnectTimer);
+      connectToRoom("Anonymous Stranger");
+      startHeartbeat();
+    };
+
+    channel
       .on("broadcast", { event: "message" }, payload => addMessage(payload.payload.text, false))
       .on("broadcast", { event: "typing" }, payload => showTyping(payload.payload.typing))
       .on("broadcast", { event: "leave" }, () => {
         disconnectNotice();
         leaveSupabaseQueue(false);
       })
+      .on("presence", { event: "sync" }, confirmPeerPresence)
+      .on("presence", { event: "join" }, confirmPeerPresence)
       .subscribe(status => {
+        if (realtimeChannel !== channel) return;
         if (status === "SUBSCRIBED") {
-          connectToRoom("Anonymous Stranger");
-          startHeartbeat();
+          channel.track({ token: searchToken, active_at: Date.now() })
+            .then(confirmPeerPresence)
+            .catch(error => {
+              console.error("Could not announce chat presence:", error);
+              failRoomConnection(channel);
+            });
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          failRoomConnection(channel);
         }
       });
+
+    clearTimeout(roomConnectTimer);
+    roomConnectTimer = setTimeout(() => failRoomConnection(channel), 15000);
+  }
+
+  async function failRoomConnection(channel) {
+    if (realtimeChannel !== channel) return;
+    clearTimeout(roomConnectTimer);
+    roomConnectTimer = null;
+    realtimeChannel = null;
+    searching = false;
+    clearInterval(heartbeatTimer);
+    await supabase.removeChannel(channel);
+    await supabase.rpc("leave_stranger_queue", { p_token: searchToken });
+    roomId = null;
+    peerToken = null;
+    setConnected(false);
+    els.findButton.classList.remove("searching");
+    els.findButtonText.textContent = "New stranger";
+    els.strangerName.textContent = "Anonymous Stranger";
+    els.strangerStatus.innerHTML = "<i></i> Stranger unavailable — try again";
+    setStatus("Could not connect");
+    addSystemMessage("Stranger is unavailable. Tap New stranger to try again.");
+    toast("Could not connect. Please try again.");
   }
 
   function startHeartbeat() {
     clearInterval(heartbeatTimer);
-    heartbeatTimer = setInterval(() => {
-      supabase.rpc("heartbeat_stranger", { p_token: searchToken }).catch(() => {});
-    }, 15000);
+    const heartbeat = async () => {
+      try {
+        const { error } = await supabase.rpc("heartbeat_stranger", { p_token: searchToken });
+        if (error) throw error;
+      } catch (error) {
+        console.error("Could not refresh matchmaking heartbeat:", error);
+      }
+    };
+    heartbeat();
+    heartbeatTimer = setInterval(heartbeat, 15000);
   }
 
   async function leaveSupabaseQueue(notify) {
+    clearTimeout(roomConnectTimer);
+    roomConnectTimer = null;
     if (notify && realtimeChannel) {
       await realtimeChannel.send({ type: "broadcast", event: "leave", payload: { token: searchToken } });
     }

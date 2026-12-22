@@ -36,6 +36,8 @@
   let typingTimer = null;
   let heartbeatTimer = null;
   let roomConnectTimer = null;
+  const outgoingMessageStatuses = new Map();
+  const pendingSeenReceipts = new Set();
   let demoChannel = null;
   let presenceChannel = null;
   let demoPresence = new Map();
@@ -68,6 +70,8 @@
     presenceChannel = supabase.channel("sirajganj-online", {
       config: { presence: { key: searchToken } }
     });
+    document.addEventListener("visibilitychange", flushSeenReceipts);
+    window.addEventListener("focus", flushSeenReceipts);
 
     presenceChannel
       .on("presence", { event: "sync" }, () => {
@@ -115,16 +119,90 @@
     scrollBottom();
   }
 
-  function addMessage(text, mine) {
+  function addMessage(text, mine, messageId, status) {
     if (!text || !text.trim()) return;
     const row = document.createElement("div");
     row.className = `message-row ${mine ? "me" : ""}`;
     const bubble = document.createElement("div");
     bubble.className = "bubble";
-    bubble.textContent = text.trim().slice(0, 1000);
+    const messageText = document.createElement("span");
+    messageText.className = "message-text";
+    messageText.textContent = text.trim().slice(0, 1000);
+    bubble.appendChild(messageText);
+
+    if (mine && messageId) {
+      const messageStatus = document.createElement("span");
+      messageStatus.className = "message-status";
+      messageStatus.textContent = status || "Sending";
+      messageStatus.dataset.status = messageStatus.textContent;
+      bubble.appendChild(messageStatus);
+      outgoingMessageStatuses.set(messageId, messageStatus);
+    }
+
     row.appendChild(bubble);
     els.messages.appendChild(row);
     scrollBottom();
+  }
+
+  function updateOutgoingMessageStatus(messageId, status) {
+    const statusNode = outgoingMessageStatuses.get(messageId);
+    if (!statusNode) return;
+    if (statusNode.dataset.status === "Seen" && status !== "Seen") return;
+    statusNode.textContent = status;
+    statusNode.dataset.status = status;
+  }
+
+  function receiveMessage(payload) {
+    if (!payload || typeof payload.text !== "string") return;
+    addMessage(payload.text, false);
+    if (!payload.messageId) return;
+
+    if (document.visibilityState === "visible" && document.hasFocus()) {
+      sendSeenReceipt(payload.messageId);
+    } else {
+      pendingSeenReceipts.add(payload.messageId);
+    }
+  }
+
+  async function sendSeenReceipt(messageId) {
+    if (!useSupabase && demoChannel && connected) {
+      demoChannel.postMessage({
+        type: "seen",
+        token: searchToken,
+        room: roomId,
+        messageId
+      });
+      pendingSeenReceipts.delete(messageId);
+      return;
+    }
+
+    const channel = realtimeChannel;
+    if (!connected || !channel) {
+      pendingSeenReceipts.add(messageId);
+      return;
+    }
+
+    try {
+      const result = await channel.send({
+        type: "broadcast",
+        event: "seen",
+        payload: { messageId }
+      });
+      if (result === "ok") {
+        pendingSeenReceipts.delete(messageId);
+      } else {
+        pendingSeenReceipts.add(messageId);
+        console.warn("Could not send message read receipt:", result);
+      }
+    } catch (error) {
+      pendingSeenReceipts.add(messageId);
+      console.error("Could not send message read receipt:", error);
+    }
+  }
+
+  function flushSeenReceipts() {
+    if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+    pendingSeenReceipts.forEach(sendSeenReceipt);
   }
 
   function scrollBottom() {
@@ -135,6 +213,8 @@
 
   function clearMessages() {
     els.messages.querySelectorAll(".message-row, .system-message").forEach(node => node.remove());
+    outgoingMessageStatuses.clear();
+    pendingSeenReceipts.clear();
   }
 
   function disconnectNotice() {
@@ -200,7 +280,8 @@
         connectToRoom("Demo Stranger");
       }
       if (data.room !== roomId) return;
-      if (data.type === "message") addMessage(data.text, false);
+      if (data.type === "message") receiveMessage(data);
+      if (data.type === "seen") updateOutgoingMessageStatus(data.messageId, "Seen");
       if (data.type === "typing") showTyping(data.typing);
       if (data.type === "leave") disconnectNotice();
     };
@@ -305,7 +386,10 @@
     };
 
     channel
-      .on("broadcast", { event: "message" }, payload => addMessage(payload.payload.text, false))
+      .on("broadcast", { event: "message" }, payload => receiveMessage(payload.payload))
+      .on("broadcast", { event: "seen" }, payload => {
+        updateOutgoingMessageStatus(payload.payload.messageId, "Seen");
+      })
       .on("broadcast", { event: "typing" }, payload => showTyping(payload.payload.typing))
       .on("broadcast", { event: "leave" }, () => {
         disconnectNotice();
@@ -397,21 +481,36 @@
     if (!connected) return;
     const text = els.messageInput.value;
     if (!text.trim()) return;
-    addMessage(text, true);
+    const messageId = crypto.randomUUID();
+    const trimmedText = text.trim().slice(0, 1000);
+    addMessage(trimmedText, true, messageId, "Sending");
     els.messageInput.value = "";
     els.sendButton.disabled = true;
 
-    if (useSupabase && realtimeChannel) {
-      const result = await realtimeChannel.send({
-        type: "broadcast",
-        event: "message",
-        payload: { text: text.trim() }
-      });
-      if (result === "timed out" || result === "rate limited") {
-        toast("Message could not be sent");
+    try {
+      if (useSupabase && realtimeChannel) {
+        const result = await realtimeChannel.send({
+          type: "broadcast",
+          event: "message",
+          payload: { messageId, text: trimmedText }
+        });
+        if (result !== "ok") throw new Error(`Realtime send returned ${result}`);
+      } else if (demoChannel) {
+        demoChannel.postMessage({
+          type: "message",
+          token: searchToken,
+          room: roomId,
+          messageId,
+          text: trimmedText
+        });
+      } else {
+        throw new Error("Chat channel is unavailable");
       }
-    } else if (demoChannel) {
-      demoChannel.postMessage({ type: "message", token: searchToken, room: roomId, text: text.trim() });
+      updateOutgoingMessageStatus(messageId, "Sent");
+    } catch (error) {
+      console.error("Could not send message:", error);
+      updateOutgoingMessageStatus(messageId, "Failed");
+        toast("Message could not be sent");
     }
 
     if (typingTimer) clearTimeout(typingTimer);

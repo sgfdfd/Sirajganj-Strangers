@@ -186,9 +186,13 @@ html { -webkit-text-size-adjust: 100%; }
 
 .message-row { display: flex; margin: 8px 0; animation: messageIn .26s cubic-bezier(.2,.75,.25,1) both; }
 .message-row.me { justify-content: flex-end; }
-.bubble { max-width: min(68%, 560px); padding: 10px 14px; border-radius: 15px 15px 15px 4px; background: var(--bubble); color: var(--ink); font-size: 14px; line-height: 1.55; word-break: break-word; box-shadow: 0 4px 14px rgba(84,100,153,.055); transition: transform .16s, box-shadow .16s; }
+.bubble { display: flex; flex-direction: column; align-items: flex-start; max-width: min(68%, 560px); padding: 10px 14px; border-radius: 15px 15px 15px 4px; background: var(--bubble); color: var(--ink); font-size: 14px; line-height: 1.55; word-break: break-word; box-shadow: 0 4px 14px rgba(84,100,153,.055); transition: transform .16s, box-shadow .16s; }
 .bubble:active { transform: scale(.985); }
-.me .bubble { border-radius: 15px 15px 4px 15px; color: white; background: linear-gradient(135deg, #6684f8, #765cf0); }
+.message-text { white-space: pre-wrap; }
+.me .bubble { align-items: flex-end; border-radius: 15px 15px 4px 15px; color: white; background: linear-gradient(135deg, #6684f8, #765cf0); }
+.message-status { margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.2; }
+.me .message-status { color: rgba(255,255,255,.82); }
+.me .message-status[data-status="Failed"] { color: #ffe3e8; }
 .system-message { width: 100%; margin: 12px 0; text-align: center; color: var(--muted); font-size: 12px; }
 
 .typing-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 30px; color: var(--muted); font-size: 12px; opacity: 0; transform: translateY(4px); transition: opacity .18s ease, transform .18s ease; pointer-events: none; }

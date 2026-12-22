@@ -1,0 +1,5 @@
+window.SIRAJGANJ_CONFIG = {
+  SUPABASE_URL: "",
+  SUPABASE_ANON_KEY: "",
+  DEMO_MODE: true
+};

@@ -12,6 +12,8 @@
     sendButton: document.getElementById("sendButton"),
     messages: document.getElementById("messages"),
     welcomeState: document.getElementById("welcomeState"),
+    welcomeTitle: document.getElementById("welcomeTitle"),
+    welcomeHint: document.getElementById("welcomeHint"),
     strangerName: document.getElementById("strangerName"),
     strangerStatus: document.getElementById("strangerStatus"),
     strangerAvatar: document.getElementById("strangerAvatar"),
@@ -55,6 +57,15 @@
 
   function setStatus(title) {
     els.statusTitle.textContent = title;
+  }
+
+  function setSearchAnimation(active) {
+    els.welcomeState.classList.toggle("searching", active);
+    els.welcomeState.setAttribute("aria-busy", String(active));
+    els.welcomeTitle.textContent = active ? "খুঁজছি..." : "কাকে দেখব আজ?";
+    els.welcomeHint.innerHTML = active
+      ? "আপনার জন্য একজন সঙ্গী খোঁজা হচ্ছে"
+      : "নতুন কারও সঙ্গে কথা বলতে<br/>নিচের বাটনে চাপ দিন";
   }
 
   function setOnlineCount(count) {
@@ -219,6 +230,7 @@
 
   function disconnectNotice() {
     setConnected(false);
+    setSearchAnimation(false);
     roomId = null;
     peerToken = null;
     els.strangerName.textContent = "Anonymous Stranger";
@@ -236,6 +248,7 @@
     els.findButton.classList.add("searching");
     els.findButtonText.textContent = "Searching...";
     els.welcomeState.classList.remove("hidden");
+    setSearchAnimation(true);
     els.strangerStatus.innerHTML = "<i></i> Searching for a stranger";
     setStatus("Searching...");
     clearMessages();
@@ -303,6 +316,7 @@
     searching = false;
     els.findButton.classList.remove("searching");
     els.findButtonText.textContent = "New stranger";
+    setSearchAnimation(false);
     els.welcomeState.classList.add("hidden");
     els.strangerName.textContent = name;
     els.strangerStatus.innerHTML = "<i></i> Online now";
@@ -322,6 +336,7 @@
       if (!data) {
         searching = false;
         clearInterval(heartbeatTimer);
+        setSearchAnimation(false);
         setStatus("Demo fallback");
         els.findButtonText.textContent = "New stranger";
         els.findButton.classList.remove("searching");
@@ -340,6 +355,7 @@
     } catch (error) {
       console.error(error);
       clearInterval(heartbeatTimer);
+      setSearchAnimation(false);
       toast("Connection unavailable");
       searching = false;
       els.findButton.classList.remove("searching");
@@ -427,6 +443,7 @@
     roomId = null;
     peerToken = null;
     setConnected(false);
+    setSearchAnimation(false);
     els.findButton.classList.remove("searching");
     els.findButtonText.textContent = "New stranger";
     els.strangerName.textContent = "Anonymous Stranger";

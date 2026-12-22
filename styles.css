@@ -179,12 +179,20 @@ html { -webkit-text-size-adjust: 100%; }
 .messages::-webkit-scrollbar-thumb { border-radius: 10px; background: #dfe4f1; }
 .welcome-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 30px; transition: opacity .25s, transform .25s; }
 .welcome-state.hidden { opacity: 0; transform: scale(.96); pointer-events: none; }
-.welcome-orb { position: relative; width: 106px; height: 106px; display: grid; place-items: center; margin-bottom: 16px; color: #7a64ee; border-radius: 50%; background: linear-gradient(145deg, #f4f1ff, #eaefff); }
+.welcome-orb { position: relative; width: 106px; height: 106px; display: grid; place-items: center; margin-bottom: 16px; color: #7a64ee; border-radius: 50%; background: linear-gradient(145deg, #f4f1ff, #eaefff); transition: color .3s, background .3s, box-shadow .3s; }
 .dark .welcome-orb { background: linear-gradient(145deg, #30375f, #252d50); }
 .welcome-orb svg { width: 58px; filter: drop-shadow(0 8px 12px rgba(108,91,238,.14)); }
+.search-icon { display: none; }
 .orb-ring { position: absolute; inset: -8px; border: 1px solid rgba(118,89,239,.08); border-radius: 50%; animation: pulse 2.4s ease-in-out infinite; }
 .welcome-state h1 { margin: 4px 0 4px; font-size: 22px; }
 .welcome-state p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.welcome-state.searching .welcome-orb { color: #6b70f4; background: linear-gradient(145deg, #eef2ff, #ebe7ff); box-shadow: 0 12px 32px rgba(105,103,238,.16); }
+.dark .welcome-state.searching .welcome-orb { background: linear-gradient(145deg, #30375f, #352c65); }
+.welcome-state.searching .chat-icon { display: none; }
+.welcome-state.searching .search-icon { display: block; animation: searchSweep 1.5s cubic-bezier(.45,.05,.55,.95) infinite; }
+.welcome-state.searching .orb-ring { border: 2px solid transparent; border-top-color: rgba(111,105,244,.8); border-right-color: rgba(111,105,244,.24); animation: searchOrbit 1.35s linear infinite; }
+.welcome-state.searching h1 { color: #6d64e9; animation: searchText 1.6s ease-in-out infinite; }
+.dark .welcome-state.searching h1 { color: #aaa1ff; }
 
 .message-row { display: flex; flex: 0 0 auto; margin: 8px 0; animation: messageIn .26s cubic-bezier(.2,.75,.25,1) both; }
 .message-row.me { justify-content: flex-end; }
@@ -226,6 +234,9 @@ html { -webkit-text-size-adjust: 100%; }
 @keyframes pulse { 50% { transform: scale(1.08); opacity: .45; } }
 @keyframes messageIn { from { opacity: 0; transform: translateY(7px); } }
 @keyframes typing { from { transform: translateY(1px); opacity: .5; } to { transform: translateY(-3px); opacity: 1; } }
+@keyframes searchOrbit { to { transform: rotate(360deg); } }
+@keyframes searchSweep { 0%, 100% { transform: rotate(-12deg) scale(.94); } 50% { transform: rotate(10deg) scale(1.06); } }
+@keyframes searchText { 50% { opacity: .65; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
